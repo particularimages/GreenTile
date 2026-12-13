@@ -1,0 +1,55 @@
+# Builds GreenTile and publishes a GitHub release whenever main carries a version that has no
+# release yet (the version comes from CFBundleShortVersionString in project.yml).
+# Release notes come from the newest commit message's body, or a default line.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [project.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^ *CFBundleShortVersionString: *"\(.*\)".*/\1/p' project.yml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Build (universal, ad-hoc signed)
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          xcodebuild -project GreenTile.xcodeproj -scheme GreenTile -configuration Release \
+            -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build | tail -20
+          app=build/Build/Products/Release/GreenTile.app
+          codesign --verify --deep "$app"
+          lipo -info "$app/Contents/MacOS/GreenTile"
+          test "$(defaults read "$PWD/$app/Contents/Info" CFBundleShortVersionString)" = "${{ steps.version.outputs.version }}"
+          ditto -c -k --keepParent "$app" GreenTile.zip
+          shasum -a 256 GreenTile.zip > GreenTile.zip.sha256
+          cat GreenTile.zip.sha256
+
+      - name: Publish the release
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          notes=$(git log -1 --format=%b | sed '/^Co-Authored-By:/d;/^Claude-Session:/d' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+          [ -n "$notes" ] || notes="GreenTile ${{ steps.version.outputs.version }}."
+          gh release create "v${{ steps.version.outputs.version }}" GreenTile.zip GreenTile.zip.sha256 \
+            --target "$GITHUB_SHA" --title "GreenTile ${{ steps.version.outputs.version }}" --notes "$notes"
+        env:
+          GH_TOKEN: ${{ github.token }}
