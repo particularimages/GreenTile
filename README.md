@@ -86,11 +86,13 @@ the outline is that green with 33% black added (`#448929`).
   works and lines the window up exactly.
 - **Hover** a button for a second and a small bubble says what it does and how to switch. It stays
   while the pointer is on the button or on the bubble, and goes once the pointer has been away from
-  both for 2 seconds (or straight away when you click). Keep the pointer there for 3 more seconds
-  and the bubble grows to show both animations (tiling with the buttons, and resizing two windows
-  together with ⌘) and an example picture for that kind of button (halves, thirds, quarters, or
-  moving to another display). Every bubble ends with the project's address
-  next to the app icon; click anywhere on that row to open the project page in your default browser.
+  both for 2 seconds (or straight away when you click). Its last line, "Hover here a little more for
+  more help", says there is more: keep the pointer there for 3 more seconds and the bubble grows to
+  show the animations, drawn large (tiling with the buttons, resizing two windows together with ⌘,
+  and a window dropped in from Stage Manager snapping onto its tile), and an example picture for
+  that kind of button (halves, thirds, quarters, or moving to another display). Every bubble has
+  the project's address next to the app icon; click anywhere on that row to open the project page
+  in your default browser.
 - **Per app:** the menu-bar menu has three choices for the app in front: **Buttons and Chevrons**
   (the default), **Chevrons Below Buttons** (for apps such as LINE whose title bar has no room
   beside the traffic lights: the `‹` goes under the left button and the `›` under the right one),
