@@ -11,6 +11,7 @@
 		0AF5600E99BCC9EA092E83C6 /* linked-resize.gif in Resources */ = {isa = PBXBuildFile; fileRef = E63C7B8FBDF2C69F9B70963B /* linked-resize.gif */; };
 		1373EABFCC0C546F275F7BB7 /* TileLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97735468F68C8B9CFEC662C5 /* TileLayoutTests.swift */; };
 		15366ED4521D719B93666A19 /* WindowCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43DA5EDC94ACA4B0F226AC3C /* WindowCatalog.swift */; };
+		C0DE51C0DE51C0DE51C0DE01 /* CodeSignature.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE51C0DE51C0DE51C0DE02 /* CodeSignature.swift */; };
 		19C0B99D3FBD913E9235A80F /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D2F274E16156FC55DBB145 /* Updater.swift */; };
 		1B0C8982F1CA95EECEC7309E /* TileButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69C4CDE0887630B5AE604746 /* TileButton.swift */; };
 		218A5E13EE13C5535038DC08 /* OverlayPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5E5721783408425EA6B6BD /* OverlayPlacement.swift */; };
@@ -137,6 +138,7 @@
 		9D9E34AF5C751616C53DA0BF /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		9E5E5721783408425EA6B6BD /* OverlayPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayPlacement.swift; sourceTree = "<group>"; };
 		A0C68BD305003421A8AAC733 /* how-halves.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "how-halves.png"; sourceTree = "<group>"; };
+		C0DE51C0DE51C0DE51C0DE02 /* CodeSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeSignature.swift; sourceTree = "<group>"; };
 		A0D2F274E16156FC55DBB145 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		A217CD8C65A73AB8EFA2294D /* demo.gif */ = {isa = PBXFileReference; lastKnownFileType = image.gif; path = demo.gif; sourceTree = "<group>"; };
 		A44C6A4A6F4CC2ECD72EC380 /* OverlayPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayPanel.swift; sourceTree = "<group>"; };
@@ -310,6 +312,7 @@
 				4C5729CDE331BC603794CA7F /* DebugTools.swift */,
 				C21D5C467E98FF8BA4D02EAE /* main.swift */,
 				4519AFE3BC41C6D3662E71B8 /* PermissionWindow.swift */,
+				C0DE51C0DE51C0DE51C0DE02 /* CodeSignature.swift */,
 				A0D2F274E16156FC55DBB145 /* Updater.swift */,
 			);
 			path = App;
@@ -458,6 +461,7 @@
 				AB4DC95A34A5DA391C6CE16B /* PermissionWindow.swift in Sources */,
 				5CF94C9BD1390374919A7ABD /* StageSnapper.swift in Sources */,
 				1B0C8982F1CA95EECEC7309E /* TileButton.swift in Sources */,
+				C0DE51C0DE51C0DE51C0DE01 /* CodeSignature.swift in Sources */,
 				19C0B99D3FBD913E9235A80F /* Updater.swift in Sources */,
 				8FD404D2D84FA7A90BDBF3E8 /* WindowActions.swift in Sources */,
 				15366ED4521D719B93666A19 /* WindowCatalog.swift in Sources */,
