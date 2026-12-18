@@ -96,8 +96,11 @@ final class HelpLinkPanel: NSPanel {
 /// resizing two windows together with ⌘, and a window dropped in from Stage Manager snapping onto
 /// its tile), and a still example for the kind of button. Loaded from the app's resources once, on first use.
 enum HelpMedia {
-    /// Width the pictures are drawn at, in points.
+    /// Width the still example pictures are drawn at, in points.
     static let width: CGFloat = 330
+    /// Width the animations are drawn at, in points: half as large again as the still pictures. The
+    /// GIFs are 990 px wide, so on a Retina display this is pixel for pixel.
+    static let animationWidth: CGFloat = width * 1.5
     static let demo: NSImage? = image("demo", "gif")
     static let linkedResize: NSImage? = image("linked-resize", "gif")
     static let stageManagerDrop: NSImage? = image("stage-manager-drop", "gif")
@@ -148,17 +151,26 @@ final class HelpBubbleView: NSVisualEffectView {
     private(set) var footerRect: CGRect = .zero
     /// The last line of text, in this view's coordinates.
     private(set) var lastTextFrame: CGRect = .zero
+    /// The "hover a little more" line at the very bottom of the small bubble; empty when not shown.
+    private(set) var moreHintFrame: CGRect = .zero
 
     /// Whether the pictures are showing.
     let isExpanded: Bool
 
     init(help: ButtonHelp, expanded: Bool = false) {
+        let animations = (help.animation.map { [HelpMedia.animation($0)] }
+            ?? [HelpMedia.demo, HelpMedia.linkedResize, HelpMedia.stageManagerDrop]).compactMap { $0 }
+        let example = HelpMedia.example(help.example)
+        let canExpand = !animations.isEmpty || example != nil
         let pictures: [NSImageView] = expanded
-            ? (help.animation.map { [HelpMedia.animation($0), HelpMedia.example(help.example)] }
-                ?? [HelpMedia.demo, HelpMedia.linkedResize, HelpMedia.stageManagerDrop, HelpMedia.example(help.example)]).compactMap { $0 }
-                .map { HelpMedia.view(for: $0, width: HelpMedia.width) }
+            ? animations.map { HelpMedia.view(for: $0, width: HelpMedia.animationWidth) }
+                + [example].compactMap { $0 }.map { HelpMedia.view(for: $0, width: HelpMedia.width) }
             : []
         isExpanded = !pictures.isEmpty
+        // On the small bubble, a line at the very bottom says there is more to see by staying.
+        let moreLabel = !expanded && canExpand
+            ? Self.label(Self.moreHelpText, font: .systemFont(ofSize: 10), color: .tertiaryLabelColor)
+            : nil
         super.init(frame: .zero)
         material = .toolTip
         blendingMode = .behindWindow
@@ -176,15 +188,18 @@ final class HelpBubbleView: NSVisualEffectView {
         let linkGap = blankLines * lineHeight
         let footerHeight = HelpLinkView.iconSide
         let pictureGap: CGFloat = 8
-        let picturesWidth = pictures.isEmpty ? 0 : HelpMedia.width
+        let picturesWidth = pictures.map { $0.frame.width }.max() ?? 0
         let picturesHeight = pictures.reduce(CGFloat(0)) { $0 + $1.frame.height + pictureGap }
-        let textWidth = max(labels.map { $0.intrinsicContentSize.width }.max() ?? 0, HelpLinkView.preferredWidth, picturesWidth)
+        let moreGap: CGFloat = 6
+        let moreHeight = moreLabel.map { $0.intrinsicContentSize.height + moreGap } ?? 0
+        let textWidth = max(labels.map { $0.intrinsicContentSize.width }.max() ?? 0, HelpLinkView.preferredWidth, picturesWidth,
+                            moreLabel?.intrinsicContentSize.width ?? 0)
         let textHeight = labels.reduce(CGFloat(0)) { $0 + $1.intrinsicContentSize.height } + spacing * CGFloat(labels.count - 1)
             + picturesHeight
         // A few points of slack: a text field clips its last glyph if its frame is exactly as wide as
         // the measured text.
         let size = CGSize(width: ceil(textWidth) + 2 * padX + 6,
-                          height: ceil(textHeight) + linkGap + footerHeight + 2 * padY)
+                          height: ceil(textHeight) + linkGap + footerHeight + ceil(moreHeight) + 2 * padY)
         setFrameSize(size)
         preferredSize = size
 
@@ -207,8 +222,18 @@ final class HelpBubbleView: NSVisualEffectView {
         }
         if let last = pictures.last { lastTextFrame = last.frame }
         // The text fields draw their glyphs 2 pt in from their frames: line the link row up with them.
-        footerRect = CGRect(x: padX + 2, y: padY, width: size.width - 2 * padX - 2, height: footerHeight)
+        // The "hover a little more" line, if any, is at the very bottom, under the link row.
+        if let moreLabel {
+            moreLabel.frame = CGRect(x: padX, y: padY, width: size.width - 2 * padX,
+                                     height: moreLabel.intrinsicContentSize.height)
+            addSubview(moreLabel)
+            moreHintFrame = moreLabel.frame
+        }
+        footerRect = CGRect(x: padX + 2, y: padY + ceil(moreHeight), width: size.width - 2 * padX - 2, height: footerHeight)
     }
+
+    /// The line at the foot of the small bubble that says it grows if the pointer stays.
+    static let moreHelpText = "Hover here a little more for more help"
 
     required init?(coder: NSCoder) { fatalError("not used") }
 

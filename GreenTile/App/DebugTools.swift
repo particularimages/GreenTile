@@ -191,6 +191,11 @@ enum DebugTools {
         let line = sample.lastTextFrame.height
         record("two blank lines separate the help text from the link row", abs(gap - 2 * line) <= 1.5,
                "gap \(String(format: "%.1f", gap)) pt, one line is \(String(format: "%.1f", line)) pt")
+        record("the small bubble ends with the 'hover a little more' line, under the link row",
+               !sample.moreHintFrame.isEmpty && sample.moreHintFrame.maxY <= sample.footerRect.minY,
+               "line \(fmt(sample.moreHintFrame)), row \(fmt(sample.footerRect))")
+        let grown = HelpBubbleView(help: ButtonHelp(for: .leftHalf, thirdsByDefault: false), expanded: true)
+        record("the grown bubble drops that line", grown.moreHintFrame.isEmpty)
         record("the link row is up with the bubble", bubble.isLinkRowShowingForTesting)
         record("the link row sits inside the bubble", bubble.frameForTesting.contains(bubble.linkPanelFrameForTesting),
                "bubble \(fmt(bubble.frameForTesting)), row \(fmt(bubble.linkPanelFrameForTesting))")
