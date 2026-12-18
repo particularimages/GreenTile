@@ -29,17 +29,91 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Build (universal, ad-hoc signed)
+      # Releases are signed with a Developer ID and notarized, so macOS keeps GreenTile's
+      # Accessibility permission from one version to the next. The certificate and the notary key
+      # live in the repository's encrypted secrets:
+      #   DEVELOPER_ID_P12          the "Developer ID Application" certificate + key, .p12, base64
+      #   DEVELOPER_ID_P12_PASSWORD its export password
+      #   APPLE_TEAM_ID             the team ID the certificate belongs to
+      #   NOTARY_KEY_P8             an App Store Connect API key (.p8 file contents)
+      #   NOTARY_KEY_ID             that key's ID
+      #   NOTARY_ISSUER_ID          the issuer ID shown above the keys in App Store Connect
+      # Without them the release stops here rather than ship an unsigned build that signed copies
+      # would refuse to install.
+      - name: Check the signing secrets
         if: steps.version.outputs.skip != 'true'
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          missing=""
+          for name in P12 P12_PASSWORD TEAM KEY KEY_ID ISSUER; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Signing secrets missing:$missing (see the comment in release.yml)"; exit 1
+          fi
+
+      - name: Import the Developer ID certificate
+        if: steps.version.outputs.skip != 'true'
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$keychain" | grep "Developer ID Application"
+
+      - name: Build (universal, Developer ID, hardened runtime)
+        if: steps.version.outputs.skip != 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
           xcodebuild -project GreenTile.xcodeproj -scheme GreenTile -configuration Release \
-            -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build | tail -20
+            -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            GREENTILE_APP_ID=app.greentile.GreenTile \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" DEVELOPMENT_TEAM="$TEAM" \
+            ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS="--timestamp --keychain $RUNNER_TEMP/signing.keychain-db" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build | tail -20
           app=build/Build/Products/Release/GreenTile.app
-          codesign --verify --deep "$app"
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -q "^TeamIdentifier=$TEAM$"
+          codesign -dv "$app" 2>&1 | grep -q "flags=.*runtime"
+          test "$(defaults read "$PWD/$app/Contents/Info" CFBundleIdentifier)" = app.greentile.GreenTile
           lipo -info "$app/Contents/MacOS/GreenTile"
           test "$(defaults read "$PWD/$app/Contents/Info" CFBundleShortVersionString)" = "${{ steps.version.outputs.version }}"
+
+      - name: Notarize and staple
+        if: steps.version.outputs.skip != 'true'
+        env:
+          KEY: ${{ secrets.NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          app=build/Build/Products/Release/GreenTile.app
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/notary.p8"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+            --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait --timeout 30m \
+            | tee "$RUNNER_TEMP/notary.log"
+          rm "$RUNNER_TEMP/notary.p8"
+          grep -q "status: Accepted" "$RUNNER_TEMP/notary.log"
+          xcrun stapler staple "$app"
+          spctl --assess --type execute -vv "$app"
           ditto -c -k --keepParent "$app" GreenTile.zip
           shasum -a 256 GreenTile.zip > GreenTile.zip.sha256
           cat GreenTile.zip.sha256
@@ -53,3 +127,7 @@ jobs:
             --target "$GITHUB_SHA" --title "GreenTile ${{ steps.version.outputs.version }}" --notes "$notes"
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Remove the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true

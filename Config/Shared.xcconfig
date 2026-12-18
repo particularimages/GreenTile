@@ -15,5 +15,11 @@ DEVELOPMENT_TEAM =
 // framework share a team ID, so Local.xcconfig can turn it on again.
 ENABLE_HARDENED_RUNTIME = NO
 
+// The app's bundle identifier. Builds from source, test builds included, are "…GreenTile.dev", so
+// macOS keeps their Accessibility permission, login item and settings apart from the released app
+// in Applications and they never knock out its permission. Only the release workflow, which signs with
+// a Developer ID and notarizes, builds app.greentile.GreenTile.
+GREENTILE_APP_ID = app.greentile.GreenTile.dev
+
 // Your own, untracked overrides. The leading "?" makes the file optional.
 #include? "Local.xcconfig"
