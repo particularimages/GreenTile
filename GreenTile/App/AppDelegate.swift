@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         static let keepTilesAcrossDisplays = "keepTilesAcrossDisplays"
         static let appStyles = "appStyles"
         static let showEdgeButtons = "showEdgeButtons"
+        /// The version that ran last, to tell the first launch after an update.
+        static let lastRunVersion = "lastRunVersion"
     }
 
     private let overlay = OverlayController()
@@ -71,7 +73,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Without Accessibility access nothing works, so ask in every way macOS allows: the system
         // prompt, our own explanation window, and System Settings opened at the right list. Then
         // keep checking so the menu icon reflects the change as soon as it is granted.
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let firstRunOfThisVersion = UserDefaults.standard.string(forKey: Key.lastRunVersion) != version
+        UserDefaults.standard.set(version, forKey: Key.lastRunVersion)
         if !AccessibilityPermission.isGranted {
+            // The first launch of a new version that isn't trusted usually finds the previous
+            // version's entry, which macOS keeps showing switched on but ignores (an ad-hoc signature
+            // changes with every build). The updater's own reset, run as it quits, can be refused,
+            // so clear the entry here, from the running app, before asking.
+            if firstRunOfThisVersion { AccessibilityPermission.reset() }
             permissionWindow.present(openSettings: true)
         }
         trustPoll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in

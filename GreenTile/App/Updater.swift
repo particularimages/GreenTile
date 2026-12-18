@@ -9,10 +9,12 @@ import GreenTileKit
 /// next to it, the app inside is GreenTile (same bundle identifier) at the version the release
 /// names, and its code signature is intact.
 ///
-/// The Accessibility permission belongs to an app's exact signature, and every release has a new
-/// one, so the old switch in System Settings no longer applies after an update (it can even stay
-/// on while macOS ignores it). The updater clears GreenTile's own entry before restarting, so the
-/// new copy is asked about afresh and only needs switching on again.
+/// The Accessibility permission belongs to the app's signature (see `CodeSignature`).
+/// - A Developer ID signed copy only installs a new version signed by the same team, and then the
+///   permission simply carries over: nothing to approve after the restart.
+/// - An ad-hoc signed copy (0.1.15 and earlier, or a build from source) can't keep it: every build
+///   is a new app to macOS, and the old switch can even stay on while macOS ignores it. So the
+///   updater clears GreenTile's own entry before restarting, and the new copy asks afresh.
 @MainActor
 final class Updater {
     private struct Release: Decodable {
@@ -37,6 +39,13 @@ final class Updater {
     /// Nonisolated so `AppDelegate` can create it as a stored property.
     nonisolated init() {}
 
+    /// The bundle identifier of the released app. Test builds use another one (see
+    /// Config/Shared.xcconfig), so they never replace or disturb the copy in Applications.
+    nonisolated static let releaseBundleID = "app.greentile.GreenTile"
+
+    /// Whether this copy is Developer ID signed, so an update keeps the Accessibility permission.
+    private var keepsPermission: Bool { CodeSignature.ownTeamID != nil }
+
     private var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
@@ -45,6 +54,10 @@ final class Updater {
     /// since this only runs when the user asks for it.
     func checkAndOffer() {
         guard !isBusy else { return }
+        guard Bundle.main.bundleIdentifier == Self.releaseBundleID else {
+            show("This is a test build", "Test builds don't update themselves. Use Update GreenTile… in the copy in your Applications folder.")
+            return
+        }
         isBusy = true
         Task {
             defer { isBusy = false }
@@ -81,13 +94,21 @@ final class Updater {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "GreenTile \(version) is available"
-        alert.informativeText = """
-            You have version \(currentVersion). GreenTile will download the new version, check it, \
-            replace this copy and restart.
+        if keepsPermission {
+            alert.informativeText = """
+                You have version \(currentVersion). GreenTile will download the new version, check it, \
+                replace this copy and restart. Your Accessibility permission carries over.
+                """
+        } else {
+            alert.informativeText = """
+                You have version \(currentVersion). GreenTile will download the new version, check it, \
+                replace this copy and restart.
 
-            Afterwards macOS asks again for Accessibility access, because each version is a new \
-            app to macOS: switch GreenTile on in the window that opens.
-            """
+                Afterwards switch GreenTile on once more in System Settings > Accessibility (macOS asks \
+                for your password or Touch ID). This version's signature changes with every release; \
+                versions signed with a Developer ID keep the permission from then on.
+                """
+        }
         alert.addButton(withTitle: "Update and Restart")
         alert.addButton(withTitle: "Not Now")
         alert.addButton(withTitle: "What's New")
@@ -136,16 +157,23 @@ final class Updater {
               bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version else {
             throw Failure("The download does not contain GreenTile \(version), so nothing was changed.")
         }
-        try run("/usr/bin/codesign", ["--verify", "--deep", newApp.path],
+        try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path],
                 failure: "The new version's signature could not be verified, so nothing was changed.")
+        // A Developer ID signed copy only accepts a version signed by the same team. That is also
+        // what lets macOS keep the Accessibility permission across the update.
+        let keepPermission = keepsPermission
+        if keepPermission, !CodeSignature.matchesOwnRequirement(newApp) {
+            throw Failure("The new version isn't signed by the same developer as this copy, so nothing was changed.")
+        }
         // Files fetched by the app itself carry no quarantine flag, but clear any left by unzipping.
         try? run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
 
         // Put it in place. A running app's files can be replaced; this copy keeps running until it quits.
         _ = try FileManager.default.replaceItemAt(target, withItemAt: newApp)
 
-        // Clear this app's Accessibility entry so the new version is asked about afresh.
-        if let id = Bundle.main.bundleIdentifier {
+        // An ad-hoc signed copy's Accessibility entry is useless to the new version, so clear it and
+        // let the new version be asked about afresh. A Developer ID entry is kept: it still applies.
+        if !keepPermission, let id = Bundle.main.bundleIdentifier {
             try? run("/usr/bin/tccutil", ["reset", "Accessibility", id])
         }
 

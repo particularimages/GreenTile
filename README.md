@@ -13,23 +13,20 @@ It’s made mostly with Claude. I’m sharing it here so you can just download i
 Unzip it, drag **GreenTile.app** to your Applications folder, and open it from there. Move it first:
 a permission granted while it runs from Downloads doesn't stick. It needs macOS 14 or later.
 
-The download is **not notarized by Apple**, so the first time you open it macOS will say it can't
-check the app for malicious software. Right-click > Open no longer gets past this on current macOS.
-After that first blocked attempt, open **System Settings > Privacy & Security**, scroll to the
-Security section, and click **Open Anyway** next to the GreenTile message (it only appears after
-the blocked attempt, and asks for your password or Touch ID). Or run
-`xattr -dr com.apple.quarantine /Applications/GreenTile.app` in Terminal. Then switch on
-**Accessibility** access for it: GreenTile opens a window that explains how, along with System
-Settings at the right page (see [Requirements](#requirements)). A SHA-256 checksum is
+From 0.1.25 on, GreenTile is signed with a Developer ID and notarized by Apple, so it opens like
+any other downloaded app. Then switch on **Accessibility** access for it: GreenTile opens a window
+that explains how, along with System Settings at the right page (see [Requirements](#requirements)). A SHA-256 checksum is
 published next to each download (`GreenTile.zip.sha256`), and the full source is in this
 repository if you would rather build it yourself.
 
 **Updating:** from 0.1.8 on, choose **Update GreenTile…** in the menu-bar menu. GreenTile checks GitHub for a newer
 release, downloads it, checks it against its published SHA-256 and its code signature, replaces
-itself in Applications and restarts. Each version is a new app as far as macOS is concerned, so the
-old Accessibility switch no longer applies: the updater clears it, and the new version asks again,
-so you only need to switch GreenTile on once more. Open Anyway shouldn't be needed, because a file
-the app downloads itself is not quarantined.
+itself in Applications and restarts. From 0.1.25 on, every release
+carries the same Developer ID signature, so the Accessibility permission carries over and there is
+nothing to switch on after an update. Updating from 0.1.24 or earlier to 0.1.25 asks for it one
+last time: those versions are signed ad hoc, so macOS sees each one as a new app. GreenTile clears
+the stale entry itself when the new version first starts, so the switch you turn on is the one that counts.
+0.1.21 and earlier look for updates in the old repository and reach the newest version in two steps.
 
 **Version 0.1.7 or earlier has no updater, so update by hand once:** quit GreenTile, replace the app
 in Applications with the new download, open it, click Open Anyway if asked, and use **Ask Again** in

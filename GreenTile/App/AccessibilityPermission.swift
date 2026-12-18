@@ -31,6 +31,14 @@ enum AccessibilityPermission {
     /// Removes GreenTile's own entry from the Accessibility list (only this app's, by bundle ID),
     /// then asks again so macOS shows its prompt and lists the app afresh.
     static func resetAndAsk() {
+        reset()
+        askSystem()
+        openSettings()
+    }
+
+    /// Removes GreenTile's own entry from the Accessibility list (only this app's, by bundle ID).
+    /// Run by the app itself: run from an app that is quitting, macOS can refuse it.
+    static func reset() {
         if let bundleID = Bundle.main.bundleIdentifier {
             let tccutil = Process()
             tccutil.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
@@ -42,8 +50,6 @@ enum AccessibilityPermission {
                 NSLog("GreenTile: tccutil reset failed: \(error.localizedDescription)")
             }
         }
-        askSystem()
-        openSettings()
     }
 
     /// True when the app is running from a randomised read-only copy (App Translocation), which
